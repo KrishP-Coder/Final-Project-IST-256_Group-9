@@ -1,91 +1,64 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <title>Reserve | ClubU</title>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shopping Cart</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
-
 <body class="shopping-cart">
-
-    <h1>Shopping Cart</h1>
-    <p>Reserve seats for ClubU events.</p>
-
-    <div class="row g-4">
-        <div class="col-lg-7">
-            <h2>Search Events</h2>
-            <input type="text" id="searchBar" class="form-control mb-3" placeholder="Search events...">
-
-            <h2>Available Events</h2>
-            <div class="table-responsive">
-                <table class="table table-dark table-striped table-bordered">
-                    <thead>
-                        <tr>
-                            <th>Event ID</th>
-                            <th>Event Name</th>
-                            <th>Category</th>
-                            <th>Seats Available</th>
-                            <th>Price</th>
-                            <th>Reserve</th>
-                        </tr>
-                    </thead>
-                    <tbody id="eventList"></tbody>
-                </table>
-            </div>
+    <header class="site-header">
+        <div class="site-container header-inner">
+            <a class="brand" href="index.html" aria-label="ClubU home">
+                <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+                <span class="brand-copy"><strong>Club<span>U</span></strong><small>WEB DEVELOPMENT CLUB</small></span>
+            </a>
+            <nav class="site-nav" aria-label="Main navigation">
+                <a href="index.html">Home</a>
+                <a href="product.html">Events</a>
+                <a href="shoppingCart.html" aria-current="page">Reserve</a>
+                <a href="signup.html">Join</a>
+                <a href="finalization.html">Finalize</a>
+                <a href="approve.html">Approvals</a>
+                <a href="billingDetails.html">Billing</a>
+            </nav>
         </div>
-
-        <div class="col-lg-5">
-            <h2>Your Cart</h2>
-            <div id="cartContainer" class="table-responsive">
-                <table id="cartTable" class="table table-dark table-bordered">
-                    <thead>
-                        <tr>
-                            <th>Event Name</th>
-                            <th>Price</th>
-                            <th>Seats</th>
-                            <th>Remove</th>
-                        </tr>
-                    </thead>
-                    <tbody id="cartItems"></tbody>
-                </table>
-            </div>
-
-            <h2>Total: $<span id="totalAmount">0.00</span></h2>
-
-            <h2>Reservation Details</h2>
-            <form id="checkoutForm" novalidate>
-                <div class="mb-3">
-                    <label for="attendeeName">Name:</label>
-                    <input type="text" id="attendeeName" class="form-control" required>
-                </div>
-                <div class="mb-3">
-                    <label for="attendeeEmail">Email:</label>
-                    <input type="email" id="attendeeEmail" class="form-control" required>
-                </div>
-                <button type="submit" id="checkoutButton">Checkout</button>
-            </form>
-
-            <div class="mt-3">
-                <button type="button" id="downloadReservationsButton">Download Reservations JSON</button>
-                <p id="reservationCount">Saved reservations: 0</p>
-            </div>
-
-            <div id="message" class="d-none" role="alert"></div>
+    </header>
+    <main class="site-container site-main">
+                <section class="page-hero">
+            <div class="eyebrow">EVENT RESERVATIONS</div>
+            <h1>Make your seat count.</h1>
+            <p class="hero-description">Find an event that interests you, reserve your seats, and check out in one place.</p>
+        </section>
+        <div class="cart-grid">
+            <section class="panel" aria-label="Available events">
+                <div class="panel-heading"><h2>Find your next event</h2><p>Search the event list and reserve a seat from the table.</p></div>
+                <div class="search-field"><label for="searchBar" class="visually-hidden">Search events</label><span class="search-icon" aria-hidden="true">⌕</span><input type="text" id="searchBar" class="form-control" placeholder="Search events…"></div>
+                <div class="table-responsive"><table class="table table-dark table-striped table-bordered"><thead><tr><th>Event ID</th><th>Event Name</th><th>Category</th><th>Seats Available</th><th>Price</th><th>Reserve</th></tr></thead><tbody id="eventList"></tbody></table></div>
+            </section>
+            <aside class="panel checkout-panel" aria-label="Your cart">
+                <div class="panel-heading"><h2>Your cart</h2><p>Review your seats before checking out.</p></div>
+                <div id="cartContainer" class="table-responsive"><table id="cartTable" class="table table-dark table-bordered"><thead><tr><th>Event Name</th><th>Price</th><th>Seats</th><th>Remove</th></tr></thead><tbody id="cartItems"></tbody></table></div>
+                <div class="total-line"><span>Order total</span><strong>$<span id="totalAmount">0.00</span></strong></div>
+                <div class="inner-divider"></div>
+                <div class="panel-heading compact-heading"><h2>Reservation details</h2><p>Your confirmation details for this order.</p></div>
+                <form id="checkoutForm" novalidate>
+                    <div class="field mb-3"><label for="attendeeName">Full name <span class="required">*</span></label><input type="text" id="attendeeName" class="form-control" placeholder="Your name" required></div>
+                    <div class="field mb-3"><label for="attendeeEmail">Email address <span class="required">*</span></label><input type="email" id="attendeeEmail" class="form-control" placeholder="name@example.com" required></div>
+                    <button type="submit" id="checkoutButton" class="full-button">Checkout <span aria-hidden="true">↗</span></button>
+                </form>
+                <div class="export-block"><button type="button" id="downloadReservationsButton" class="button-secondary">Download reservations JSON</button><p id="reservationCount">Saved reservations: 0</p></div>
+                <div id="message" class="d-none" role="alert"></div>
+            </aside>
         </div>
-    </div>
-
-    <br><br>
-    <p>
-        Navigation:
-        <a href="index.html" class="btn btn-primary">Home</a>
-        <a href="product.html" class="btn btn-primary">Events</a>
-        <a href="signup.html" class="btn btn-primary">Sign Up</a>
-        <a href="finalization.html" class="btn btn-primary">Finalization</a>
-    </p>
-
+    </main>
+    <footer class="site-footer">
+        <div class="site-container footer-inner">
+            <div><strong>Club<span>U</span></strong><span class="footer-sep">/</span><span>Learn. Build. Connect.</span></div>
+            <a href="index.html">Back to home <span aria-hidden="true">↗</span></a>
+        </div>
+    </footer>
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="cart.js"></script>
 </body>
