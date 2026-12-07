@@ -1,3 +1,4 @@
+
 // JavaScript for the product page
 
 const form = document.getElementById("eventForm");
@@ -33,9 +34,11 @@ function setupEvents() {
         }
         item.unit = "Seats";
     });
+
     localStorage.setItem("events", JSON.stringify(events));
     displayEvents();
 }
+
 
 form.addEventListener("submit", function(event) {
     event.preventDefault();
@@ -83,24 +86,54 @@ form.addEventListener("submit", function(event) {
     };
 
     const index = events.findIndex(item => item.id === id);
+    const isUpdating = document.getElementById("itemId").readOnly;
 
-    if (index === -1) {
-        events.push(newEvent);
+    if (!isUpdating) {
+
+        // Save new event for approval
+        let submissions = JSON.parse(
+            localStorage.getItem("eventSubmissions") || "[]"
+        );
+
+        const existingSubmission = submissions.find(item => item.id === id);
+
+        if (existingSubmission) {
+            showMessage("This event ID has already been submitted.", true);
+            return;
+        }
+
+        submissions.push({
+            ...newEvent,
+            status: "Pending"
+        });
+
+        localStorage.setItem(
+            "eventSubmissions",
+            JSON.stringify(submissions)
+        );
+
+        clearForm();
+        showMessage("Event submitted for approval!");
+
     } else {
+
+        // Update existing event
+        if (index === -1) {
+            showMessage("Event could not be found.", true);
+            return;
+        }
+
         events[index] = newEvent;
-    }
 
-    localStorage.setItem("events", JSON.stringify(events));
+        localStorage.setItem("events", JSON.stringify(events));
 
-    clearForm();
-    displayEvents();
+        clearForm();
+        displayEvents();
 
-    if (index === -1) {
-        showMessage("Event added successfully!");
-    } else {
         showMessage("Event updated successfully!");
     }
 });
+
 
 function displayEvents() {
     table.innerHTML = "";
@@ -131,6 +164,7 @@ function displayEvents() {
     filterEvents();
 }
 
+
 function updateEvent(index) {
     const item = events[index];
 
@@ -147,6 +181,7 @@ function updateEvent(index) {
     form.scrollIntoView({behavior: "smooth"});
 }
 
+
 function clearForm() {
     form.reset();
 
@@ -154,7 +189,9 @@ function clearForm() {
     document.getElementById("saveButton").textContent = "Add Event";
 }
 
+
 document.getElementById("cancelButton").addEventListener("click", clearForm);
+
 
 function showMessage(text, isError = false) {
     const message = document.getElementById("message");
@@ -168,6 +205,7 @@ function showMessage(text, isError = false) {
     }
 }
 
+
 function filterEvents() {
     const search = $("#searchBar").val().toLowerCase();
 
@@ -176,7 +214,9 @@ function filterEvents() {
     });
 }
 
+
 $("#searchBar").on("input", filterEvents);
+
 
 downloadButton.addEventListener("click", function() {
     const json = JSON.stringify(events, null, 2);
