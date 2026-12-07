@@ -1,139 +1,276 @@
+
 const { useState, useEffect } = React;
 
 function Finalization() {
-
-    // React state for reservations
     const [reservation, setReservation] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // React state for finalization options
     const [attendanceType, setAttendanceType] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("");
 
-    // React state for submission feedback
     const [message, setMessage] = useState("");
     const [isError, setIsError] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
-    // Load the reservations from the database
+    // Load saved reservation
     useEffect(() => {
-        const ids = JSON.parse(localStorage.getItem("clubuReservationIds") || "[]");
+        async function loadReservation() {
+            try {
+                // First check the most recent reservation
+                const savedReservation = JSON.parse(
+                    localStorage.getItem("clubuReservation") || "null"
+                );
 
-        if (ids.length === 0) {
-            setLoading(false);
-            return;
-        }
-
-        fetch("/api/reservations/ids?ids=" + ids.join(","))
-            .then(res => {
-                if (!res.ok) {
-                    throw new Error("Could not load reservations.");
+                // If the latest reservation exists, use it
+                if (
+                    savedReservation &&
+                    Array.isArray(savedReservation.items) &&
+                    savedReservation.items.length > 0
+                ) {
+                    setReservation(savedReservation);
+                    setLoading(false);
+                    return;
                 }
-                return res.json();
-            })
-            .then(rows => {
-                if (rows.length) {
-                    setReservation({
+
+                // Otherwise check the reservations list
+                const reservations = JSON.parse(
+                    localStorage.getItem("clubuReservations") || "[]"
+                );
+
+                if (
+                    Array.isArray(reservations) &&
+                    reservations.length > 0
+                ) {
+                    const latest = reservations[reservations.length - 1];
+
+                    if (latest && Array.isArray(latest.items) &&
+                        latest.items.length > 0) {
+                        setReservation(latest);
+                        setLoading(false);
+                        return;
+                    }
+                }
+
+                // Finally, try loading database reservations
+                let ids = JSON.parse(
+                    localStorage.getItem("clubuReservationIds") || "[]"
+                );
+
+                if (!Array.isArray(ids)) {
+                    ids = [ids];
+                }
+
+                ids = ids.filter(id => id !== null && id !== "");
+
+                if (ids.length === 0) {
+                    setLoading(false);
+                    return;
+                }
+
+                const response = await fetch(
+                    "/api/reservations/ids?ids=" + ids.join(",")
+                );
+
+                if (!response.ok) {
+                    throw new Error("Could not load database reservations.");
+                }
+
+                const rows = await response.json();
+
+                if (rows.length > 0) {
+                    const loadedReservation = {
                         name: rows[0].customer_name,
                         email: rows[0].customer_email,
-                        total: rows.reduce((sum, r) => sum + Number(r.total), 0),
-                        items: rows.map(r => ({
-                            id: r.reservation_id,
-                            description: r.description,
-                            quantity: r.quantity,
-                            price: Number(r.total) / r.quantity
+                        date: new Date().toISOString(),
+                        total: rows.reduce(
+                            (sum, item) => sum + Number(item.total), 0
+                        ),
+                        totalSeats: rows.reduce(
+                            (sum, item) => sum + Number(item.quantity), 0
+                        ),
+                        reservationIds: rows.map(
+                            item => item.reservation_id
+                        ),
+                        items: rows.map(item => ({
+                            id: item.event_id,
+                            reservationId: item.reservation_id,
+                            description: item.description,
+                            quantity: Number(item.quantity),
+                            price: Number(item.total) /
+                                Number(item.quantity)
                         }))
-                    });
+                    };
+
+                    setReservation(loadedReservation);
+
+                    localStorage.setItem(
+                        "clubuReservation",
+                        JSON.stringify(loadedReservation)
+                    );
                 }
-            })
-            .catch(error => {
-                console.error(error);
-                setMessage("Could not load reservations.");
+            } catch (error) {
+                console.error("Reservation loading error:", error);
+                setMessage("Unable to load reservation information.");
                 setIsError(true);
-            })
-            .finally(() => setLoading(false));
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        loadReservation();
     }, []);
 
-    // Calculates total cost
-    const total = reservation ? Number(reservation.total) || 0 : 0;
+    // Calculate total
+    const total = reservation
+        ? Number(reservation.total) || 0
+        : 0;
 
-    // Handles form submission
+    // Submit finalization
     async function handleSubmit(event) {
         event.preventDefault();
 
-        if (!attendanceType || !paymentMethod) {
-            setMessage("Please select an attendance type and payment method.");
+        if (!reservation || !reservation.items ||
+            reservation.items.length === 0) {
+            setMessage("No reservation found.");
             setIsError(true);
             return;
         }
 
+        if (!attendanceType || !paymentMethod) {
+            setMessage(
+                "Please select an attendance type and payment method."
+            );
+            setIsError(true);
+            return;
+        }
+
+        setSubmitting(true);
         setMessage("");
         setIsError(false);
-        setSubmitting(true);
 
-        // Saves reservation information locally
         const finalizationData = {
             reservation: reservation,
-            options: { attendanceType: attendanceType, paymentMethod: paymentMethod },
+            options: {
+                attendanceType: attendanceType,
+                paymentMethod: paymentMethod
+            },
             total: total,
             finalizationDate: new Date().toISOString()
         };
 
-        localStorage.setItem("clubuFinalization", JSON.stringify(finalizationData));
-
         try {
-            // Saves finalization information to the database
-            for (const item of reservation.items) {
-                const response = await fetch("/api/finalizations", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        reservation_id: item.id,
-                        attendance_type: attendanceType,
-                        payment_method: paymentMethod,
-                        total: Number((item.price * item.quantity).toFixed(2))
-                    })
-                });
+            // Always save the finalization locally
+            localStorage.setItem(
+                "clubuFinalization",
+                JSON.stringify(finalizationData)
+            );
 
-                if (!response.ok) {
-                    throw new Error("Finalization submission failed.");
-                }
+            // Find actual database reservation IDs
+            let reservationIds = reservation.reservationIds || [];
+
+            if (!Array.isArray(reservationIds)) {
+                reservationIds = [reservationIds];
             }
 
-            setMessage("Finalization successful.");
+            if (reservationIds.length === 0) {
+                reservationIds = reservation.items
+                    .map(item => item.reservationId)
+                    .filter(id => id !== undefined && id !== null);
+            }
+
+            // Only submit to database if real reservation IDs exist
+            if (reservationIds.length > 0) {
+                for (let i = 0; i < reservationIds.length; i++) {
+                    const item = reservation.items[i];
+
+                    const response = await fetch("/api/finalizations", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            reservation_id: reservationIds[i],
+                            attendance_type: attendanceType,
+                            payment_method: paymentMethod,
+                            total: item
+                                ? Number((
+                                    item.price * item.quantity
+                                ).toFixed(2))
+                                : total
+                        })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(
+                            "Database finalization failed."
+                        );
+                    }
+                }
+
+                setMessage(
+                    "Reservation successfully finalized and saved to database!"
+                );
+            } else {
+                setMessage(
+                    "Reservation successfully finalized and saved locally!"
+                );
+            }
+
             setIsError(false);
+
+            // Save completion status
+            localStorage.setItem(
+                "clubuFinalizationComplete",
+                "true"
+            );
+
         } catch (error) {
-            console.error(error);
-            setMessage("Submission failed. Please try again.");
+            console.error("Finalization error:", error);
+            setMessage(
+                "Finalization was saved locally, but database submission failed."
+            );
             setIsError(true);
         } finally {
             setSubmitting(false);
         }
     }
 
-    // Displays a message while reservations load
+    // Loading screen
     if (loading) {
         return <p>Loading reservations...</p>;
     }
 
-    // Displays a message if no reservation exists
-    if (!reservation || !Array.isArray(reservation.items) || reservation.items.length === 0) {
+    // No reservation screen
+    if (
+        !reservation ||
+        !Array.isArray(reservation.items) ||
+        reservation.items.length === 0
+    ) {
         return (
             <div className="alert alert-warning">
                 No reservation found. Please reserve an event first.
-                <p className="mt-2"><a href="shoppingCart.html">Return to Shopping Cart</a></p>
+                <p className="mt-2">
+                    <a href="shoppingCart.html">
+                        Return to Shopping Cart
+                    </a>
+                </p>
             </div>
         );
     }
 
-    // Displays the reservation and finalization form
+    // Finalization page
     return (
         <div>
             <h2>Your Reservations</h2>
-            <p><strong>Name:</strong> {reservation.name}</p>
-            <p><strong>Email:</strong> {reservation.email}</p>
 
-            {/* Reservation Table */}
+            <p>
+                <strong>Name:</strong> {reservation.name}
+            </p>
+
+            <p>
+                <strong>Email:</strong> {reservation.email}
+            </p>
+
             <div className="table-responsive">
                 <table className="table table-dark table-striped table-bordered">
                     <thead>
@@ -141,14 +278,24 @@ function Finalization() {
                             <th>Event Name</th>
                             <th>Seats</th>
                             <th>Price</th>
+                            <th>Subtotal</th>
                         </tr>
                     </thead>
+
                     <tbody>
                         {reservation.items.map((item, index) => (
                             <tr key={item.id || index}>
                                 <td>{item.description}</td>
                                 <td>{item.quantity}</td>
-                                <td>${(Number(item.price) || 0).toFixed(2)}</td>
+                                <td>
+                                    ${Number(item.price).toFixed(2)}
+                                </td>
+                                <td>
+                                    ${(
+                                        Number(item.price) *
+                                        Number(item.quantity)
+                                    ).toFixed(2)}
+                                </td>
                             </tr>
                         ))}
                     </tbody>
@@ -157,36 +304,75 @@ function Finalization() {
 
             <h3>Total: ${total.toFixed(2)}</h3>
 
-            {/* Finalization Form */}
+            <hr />
+
             <h2>Finalization Options</h2>
 
             <form onSubmit={handleSubmit}>
                 <div className="mb-3">
-                    <label htmlFor="attendanceType">Attendance Type:</label>
-                    <select id="attendanceType" className="form-select" value={attendanceType} onChange={(event) => setAttendanceType(event.target.value)} required>
-                        <option value="">Choose attendance type</option>
+                    <label htmlFor="attendanceType">
+                        Attendance Type:
+                    </label>
+
+                    <select
+                        id="attendanceType"
+                        className="form-select"
+                        value={attendanceType}
+                        onChange={event =>
+                            setAttendanceType(event.target.value)
+                        }
+                        required
+                    >
+                        <option value="">
+                            Choose attendance type
+                        </option>
                         <option value="Virtual">Virtual</option>
                         <option value="In Person">In Person</option>
                     </select>
                 </div>
 
                 <div className="mb-3">
-                    <label htmlFor="paymentType">Payment Type:</label>
-                    <select id="paymentType" className="form-select" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} required>
-                        <option value="">Choose payment type</option>
+                    <label htmlFor="paymentType">
+                        Payment Type:
+                    </label>
+
+                    <select
+                        id="paymentType"
+                        className="form-select"
+                        value={paymentMethod}
+                        onChange={event =>
+                            setPaymentMethod(event.target.value)
+                        }
+                        required
+                    >
+                        <option value="">
+                            Choose payment type
+                        </option>
                         <option value="Cash">Cash</option>
                         <option value="Card">Card</option>
                     </select>
                 </div>
 
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? "Submitting..." : "Confirm Reservation"}
+                <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={submitting}
+                >
+                    {submitting
+                        ? "Submitting..."
+                        : "Confirm Reservation"}
                 </button>
             </form>
 
-            {/* Submission Feedback */}
             {message && (
-                <div className={isError ? "alert alert-danger mt-3" : "alert alert-success mt-3"} role="alert">
+                <div
+                    className={
+                        isError
+                            ? "alert alert-danger mt-3"
+                            : "alert alert-success mt-3"
+                    }
+                    role="alert"
+                >
                     {message}
                 </div>
             )}
@@ -194,7 +380,7 @@ function Finalization() {
     );
 }
 
-// Renders the React application
+// Render React application
 const rootElement = document.getElementById("finalizationRoot");
 
 if (rootElement) {
